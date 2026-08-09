@@ -31,18 +31,20 @@
   var G = {
     mode: 'home',
     photo: null,          // 元画像（Image / ImageBitmap / Canvas）
-    target: 30,
+    target: 60,
     rows: 0, cols: 0, cuts: null, seed: 1,
     grid: [],             // 行優先の固定配列（隣接を引くのはこっち）
     pieces: [], groups: [],   // pieces は描画順。並べ替わるので添字で位置を引かないこと
     board: { x: 0, y: 0, w: 0, h: 0 },
-    cellW: 0, cellH: 0, tab: 0, pad: 0,
+    cellW: 0, cellH: 0, tab: 0, pad: 0, texScale: 2,
     src: null,            // 盤面解像度に焼いた写真
     world: { w: 0, h: 0 },
+    view: { s: 1, ox: 0, oy: 0 },
     topPad: 60,
     drag: null,
     t0: 0, elapsed: 0, running: false, solved: false, solveFade: 0,
-    hint: true, sound: true,
+    // 下絵は既定で出さない。出したままだと位置が丸見えでパズルにならない
+    hint: false, sound: true,
     confetti: [], ambient: [], flash: 0,
     palette: ['#D9532E', '#EAE6DC', '#7FA08A'],
     bg: null,
@@ -315,6 +317,17 @@
   function openSetup() {
     showScreen('setup');
     drawPreview();
+    labelLevels();
+  }
+
+  // 実際に切れる枚数は写真の縦横比で決まる。目安ではなく本当の数を出す
+  function labelLevels() {
+    if (!G.photo) return;
+    var aspect = clamp(G.photo.width / G.photo.height, 0.5, 2.0);
+    Array.prototype.forEach.call(el.levels.children, function (b) {
+      var g = gridFor(parseInt(b.dataset.target, 10), aspect);
+      b.querySelector('b').textContent = String(g.rows * g.cols);
+    });
   }
 
   function drawPreview() {
@@ -382,8 +395,11 @@
     if (!keepSeed) G.seed = (Math.random() * 0xffffffff) >>> 0;
     G.cuts = Jigsaw.makeCuts(G.rows, G.cols, G.seed);
 
+    // ピースが小さいほど拡大して遊ぶので、そのぶん解像度を余分に持たせる
+    G.texScale = Math.min(3, DPR * (Math.min(G.cellW, G.cellH) < 40 ? 1.6 : 1));
+
     // 盤面解像度の写真を焼く
-    G.src = newCanvas(G.board.w * DPR, G.board.h * DPR);
+    G.src = newCanvas(G.board.w * G.texScale, G.board.h * G.texScale);
     drawCover(G.src.getContext('2d'), G.photo, G.src.width, G.src.height);
     G.palette = pickPalette(G.src);
 
@@ -397,9 +413,9 @@
       for (var c = 0; c < G.cols; c++) {
         var path = Jigsaw.piecePath(G.cuts, r, c, G.cellW, G.cellH, G.tab, G.pad, G.pad);
 
-        var tmp = newCanvas(pw * DPR, ph * DPR);
+        var tmp = newCanvas(pw * G.texScale, ph * G.texScale);
         var t = tmp.getContext('2d');
-        t.scale(DPR, DPR);
+        t.scale(G.texScale, G.texScale);
         t.save();
         t.clip(path);
         t.drawImage(G.src, G.pad - c * G.cellW, G.pad - r * G.cellH, G.board.w, G.board.h);
@@ -409,11 +425,11 @@
         t.restore();
 
         // 影を焼き込む（毎フレーム shadowBlur を掛けないため）
-        var tex = newCanvas(pw * DPR, ph * DPR);
+        var tex = newCanvas(pw * G.texScale, ph * G.texScale);
         var o = tex.getContext('2d');
         o.shadowColor = 'rgba(0,0,0,.42)';
-        o.shadowBlur = 5 * DPR;
-        o.shadowOffsetY = 2.4 * DPR;
+        o.shadowBlur = 5 * G.texScale;
+        o.shadowOffsetY = 2.4 * G.texScale;
         o.drawImage(tmp, 0, 0);
 
         G.grid.push({
@@ -591,7 +607,7 @@
     G.pieces = set.concat(G.pieces.filter(function (p) { return set.indexOf(p) < 0; }));
   }
 
-  function tolerance() { return Math.min(G.cellW, G.cellH) * 0.30; }
+  function tolerance() { return Math.min(G.cellW, G.cellH) * 0.20; }
 
   // 動かした側 grp を、隣り合う別グループに吸着させる。くっついたら true
   function tryMerge(grp) {
@@ -694,14 +710,48 @@
     setTimeout(showDone, 1500);
   }
 
+  /* ============================ 見え方（拡大と移動） ============================
+     ピース数を増やすと1枚が小さくなって指で掴めない。盤面を広げるのではなく
+     見る側を拡大する。world 座標はそのままで、描画と入力だけを変換する。 */
+
+  var MIN_S = 1, MAX_S = 3.4;
+
+  function clampView() {
+    var v = G.view;
+    v.s = clamp(v.s, MIN_S, MAX_S);
+    v.ox = clamp(v.ox, G.world.w - G.world.w * v.s, 0);
+    v.oy = clamp(v.oy, G.world.h - G.world.h * v.s, 0);
+  }
+
+  // 画面上の (sx,sy) を動かさないまま倍率を変える
+  function zoomAt(sx, sy, ns) {
+    var v = G.view;
+    ns = clamp(ns, MIN_S, MAX_S);
+    var wx = (sx - v.ox) / v.s, wy = (sy - v.oy) / v.s;
+    v.s = ns;
+    v.ox = sx - wx * ns;
+    v.oy = sy - wy * ns;
+    clampView();
+  }
+
+  function resetView() { G.view.s = 1; G.view.ox = 0; G.view.oy = 0; }
+
   /* ============================ 入力 ============================ */
 
-  var activeId = null;
+  var pointers = {};
+  var activeId = null, panId = null, panFrom = null, pinch = null;
+  var lastTapAt = 0, lastTapPt = null;
 
-  function toWorld(ev) {
+  function screenPt(ev) {
     var r = cv.getBoundingClientRect();
     return { x: ev.clientX - r.left, y: ev.clientY - r.top };
   }
+
+  function worldOf(sp) {
+    return { x: (sp.x - G.view.ox) / G.view.s, y: (sp.y - G.view.oy) / G.view.s };
+  }
+
+  function pointerIds() { return Object.keys(pointers); }
 
   function hitPiece(wx, wy) {
     for (var i = G.pieces.length - 1; i >= 0; i--) {
@@ -714,45 +764,152 @@
     return null;
   }
 
-  function onDown(ev) {
-    if (G.mode !== 'play' || G.solved) return;
-    if (activeId !== null) return;
-    var w = toWorld(ev);
-    var p = hitPiece(w.x, w.y);
-    if (!p) return;
-    activeId = ev.pointerId;
-    if (cv.setPointerCapture) { try { cv.setPointerCapture(ev.pointerId); } catch (e) {} }
-    G.drag = { grp: p.group, ox: w.x - p.x, oy: w.y - p.y, lead: p, moved: false };
-    bringToFront(p.group);
-    if (!G.running && !G.solved) { G.running = true; G.t0 = performance.now() - G.elapsed; }
-    audio();
-    ev.preventDefault();
+  function startPinch() {
+    var ids = pointerIds();
+    if (ids.length < 2) return;
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    pinch = {
+      d0: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+      s0: G.view.s,
+      cx: (a.x + b.x) / 2,
+      cy: (a.y + b.y) / 2,
+      ox0: G.view.ox,
+      oy0: G.view.oy
+    };
   }
 
-  function onMove(ev) {
-    if (activeId === null || ev.pointerId !== activeId || !G.drag) return;
-    var w = toWorld(ev);
+  function updatePinch() {
+    var ids = pointerIds();
+    if (ids.length < 2 || !pinch) return;
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    var d = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+    var cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    // 2本指の移動ぶんだけ先にずらしてから、中心を保ったまま拡大する
+    G.view.ox = pinch.ox0 + (cx - pinch.cx);
+    G.view.oy = pinch.oy0 + (cy - pinch.cy);
+    G.view.s = pinch.s0;
+    zoomAt(cx, cy, pinch.s0 * (d / pinch.d0));
+  }
+
+  function dragTo(sp) {
+    if (!G.drag) return;
+    var w = worldOf(sp);
     var lead = G.drag.lead;
-    var nx = w.x - G.drag.ox, ny = w.y - G.drag.oy;
-    moveGroup(G.drag.grp, nx - lead.x, ny - lead.y);
-    G.drag.moved = true;
-    ev.preventDefault();
+    moveGroup(G.drag.grp, (w.x - G.drag.ox) - lead.x, (w.y - G.drag.oy) - lead.y);
   }
 
-  function onUp(ev) {
-    if (activeId === null || ev.pointerId !== activeId) return;
+  function endDrag(doSettle) {
     activeId = null;
     if (!G.drag) return;
     var grp = G.drag.grp;
     G.drag = null;
     clampGroup(grp);
-    settle(grp);
+    if (doSettle) settle(grp);
+  }
+
+  // 拡大中に画面の端までピースを持っていくと、盤面の方が寄ってくる
+  function edgePan() {
+    if (!G.drag || activeId === null || G.view.s <= 1.001) return;
+    var sp = pointers[activeId];
+    if (!sp) return;
+    var m = 64, spd = 10, dx = 0, dy = 0;
+    if (sp.x < m) dx = (m - sp.x) / m * spd;
+    else if (sp.x > G.world.w - m) dx = -(sp.x - (G.world.w - m)) / m * spd;
+    if (sp.y < G.topPad + m) dy = ((G.topPad + m) - sp.y) / m * spd;
+    else if (sp.y > G.world.h - m) dy = -(sp.y - (G.world.h - m)) / m * spd;
+    if (!dx && !dy) return;
+    var ox0 = G.view.ox, oy0 = G.view.oy;
+    G.view.ox += dx; G.view.oy += dy;
+    clampView();
+    if (G.view.ox !== ox0 || G.view.oy !== oy0) dragTo(sp);
+  }
+
+  function onDown(ev) {
+    if (G.mode !== 'play' || G.solved) return;
+    var sp = screenPt(ev);
+    pointers[ev.pointerId] = sp;
+    if (cv.setPointerCapture) { try { cv.setPointerCapture(ev.pointerId); } catch (e) {} }
+
+    var ids = pointerIds();
+    if (ids.length === 2) {
+      endDrag(false);           // 2本目が来たら拡大に切り替える
+      panId = null;
+      startPinch();
+      ev.preventDefault();
+      return;
+    }
+    if (ids.length > 2) { ev.preventDefault(); return; }
+
+    var w = worldOf(sp);
+    var p = hitPiece(w.x, w.y);
+    if (p) {
+      activeId = ev.pointerId;
+      G.drag = { grp: p.group, ox: w.x - p.x, oy: w.y - p.y, lead: p, moved: false };
+      bringToFront(p.group);
+      if (!G.running && !G.solved) { G.running = true; G.t0 = performance.now() - G.elapsed; }
+    } else {
+      panId = ev.pointerId;
+      panFrom = { x: sp.x, y: sp.y, ox: G.view.ox, oy: G.view.oy };
+    }
+    audio();
+    ev.preventDefault();
+  }
+
+  function onMove(ev) {
+    if (!(ev.pointerId in pointers)) return;
+    var sp = screenPt(ev);
+    pointers[ev.pointerId] = sp;
+
+    if (pinch) { updatePinch(); ev.preventDefault(); return; }
+
+    if (ev.pointerId === activeId && G.drag) {
+      dragTo(sp);
+      G.drag.moved = true;
+    } else if (ev.pointerId === panId && panFrom) {
+      G.view.ox = panFrom.ox + (sp.x - panFrom.x);
+      G.view.oy = panFrom.oy + (sp.y - panFrom.y);
+      clampView();
+    }
+    ev.preventDefault();
+  }
+
+  function onUp(ev) {
+    var sp = pointers[ev.pointerId];
+    delete pointers[ev.pointerId];
+    if (pinch && pointerIds().length < 2) { pinch = null; panId = null; }
+
+    if (ev.pointerId === activeId) {
+      var wasDrag = G.drag && G.drag.moved;
+      endDrag(true);
+      if (!wasDrag && sp) tapped(sp);
+    } else if (ev.pointerId === panId) {
+      panId = null;
+      var far = panFrom && Math.hypot(sp.x - panFrom.x, sp.y - panFrom.y) > 10;
+      if (!far && sp) tapped(sp);
+    }
+  }
+
+  // 二度叩きで拡大／等倍に戻す
+  function tapped(sp) {
+    var now = performance.now();
+    if (lastTapPt && now - lastTapAt < 330 && Math.hypot(sp.x - lastTapPt.x, sp.y - lastTapPt.y) < 32) {
+      zoomAt(sp.x, sp.y, G.view.s > 1.4 ? 1 : 2.2);
+      lastTapAt = 0; lastTapPt = null;
+      return;
+    }
+    lastTapAt = now; lastTapPt = sp;
   }
 
   cv.addEventListener('pointerdown', onDown);
   cv.addEventListener('pointermove', onMove);
   cv.addEventListener('pointerup', onUp);
   cv.addEventListener('pointercancel', onUp);
+  cv.addEventListener('wheel', function (e) {
+    if (G.mode !== 'play') return;
+    e.preventDefault();
+    var sp = screenPt(e);
+    zoomAt(sp.x, sp.y, G.view.s * Math.exp(-e.deltaY * 0.0016));
+  }, { passive: false });
   window.addEventListener('contextmenu', function (e) {
     if (G.mode === 'play') e.preventDefault();
   });
@@ -812,6 +969,8 @@
   function update() {
     tick++;
     var i, p;
+
+    edgePan();
 
     for (i = 0; i < G.pieces.length; i++) {
       p = G.pieces[i];
@@ -911,6 +1070,10 @@
     if (!G.pieces.length) return;
     var B = G.board;
 
+    // ここから先は拡大・移動した座標系で描く（背景は画面に貼りついたまま）
+    var v = G.view;
+    ctx.setTransform(DPR * v.s, 0, 0, DPR * v.s, DPR * v.ox, DPR * v.oy);
+
     // 完成したら下から出る成績パネルに写真が隠れないよう、盤面を上へ寄せる
     var shift = 0;
     if (G.solveFade > 0) {
@@ -920,18 +1083,46 @@
       ctx.translate(0, -shift);
     }
 
-    // 盤面のくぼみ
+    /* 盤面。下絵を出さないぶん、ただの黒い穴に見えないよう
+       掘り込んだ台として見せる（内側に落ち影、縁に薄い照り、四隅に印） */
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,.30)';
+    ctx.fillStyle = 'rgba(0,0,0,.34)';
     ctx.fillRect(B.x, B.y, B.w, B.h);
     if (G.hint && !G.solved) {
       ctx.globalAlpha = 0.26;
       ctx.drawImage(G.src, B.x, B.y, B.w, B.h);
       ctx.globalAlpha = 1;
     }
-    ctx.strokeStyle = 'rgba(234,230,220,.22)';
+    ctx.beginPath();
+    ctx.rect(B.x, B.y, B.w, B.h);
+    ctx.clip();
+    ctx.lineWidth = 16;
+    ctx.strokeStyle = 'rgba(0,0,0,.30)';
+    ctx.strokeRect(B.x, B.y, B.w, B.h);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(0,0,0,.24)';
+    ctx.strokeRect(B.x, B.y, B.w, B.h);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(234,230,220,.20)';
     ctx.lineWidth = 1;
     ctx.strokeRect(B.x + 0.5, B.y + 0.5, B.w - 1, B.h - 1);
+    if (!G.solved) {
+      var mk = Math.min(22, Math.min(B.w, B.h) * 0.07);
+      ctx.strokeStyle = 'rgba(234,230,220,.34)';
+      ctx.lineWidth = 1.5;
+      var q = 7;
+      [[B.x + q, B.y + q, 1, 1], [B.x + B.w - q, B.y + q, -1, 1],
+       [B.x + q, B.y + B.h - q, 1, -1], [B.x + B.w - q, B.y + B.h - q, -1, -1]]
+        .forEach(function (k) {
+          ctx.beginPath();
+          ctx.moveTo(k[0] + k[2] * mk, k[1]);
+          ctx.lineTo(k[0], k[1]);
+          ctx.lineTo(k[0], k[1] + k[3] * mk);
+          ctx.stroke();
+        });
+    }
     ctx.restore();
 
     var dragGrp = G.drag ? G.drag.grp : null;
@@ -1004,10 +1195,14 @@
       }
     }
 
+    // 閃光は画面いっぱいに出したいので変換を戻す
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
     // 完成の閃光。全面ベタ塗りだと写真が白飛びするので盤面から広がる光にする
     if (G.flash > 0) {
-      var cx = B.x + B.w / 2, cy = B.y + B.h / 2 - shift;
-      var rr = Math.max(B.w, B.h) * (0.5 + (1 - G.flash) * 0.9);
+      var cx = (B.x + B.w / 2) * v.s + v.ox;
+      var cy = (B.y + B.h / 2 - shift) * v.s + v.oy;
+      var rr = Math.max(B.w, B.h) * v.s * (0.5 + (1 - G.flash) * 0.9);
       var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
       gr.addColorStop(0, 'rgba(255,243,220,' + (G.flash * 0.34).toFixed(3) + ')');
       gr.addColorStop(0.6, 'rgba(255,231,190,' + (G.flash * 0.16).toFixed(3) + ')');
@@ -1060,12 +1255,28 @@
   function startGame(keepSeed) {
     showScreen('play');
     resizeCanvas();
+    resetView();
+    pointers = {}; activeId = null; panId = null; pinch = null; G.drag = null;
     buildPuzzle(keepSeed);
     scatter(G.pieces);
     G.elapsed = 0; G.t0 = performance.now(); G.running = false;
     G.solved = false; G.solveFade = 0; G.confetti.length = 0; G.flash = 0;
     el.statTime.textContent = '0:00';
     updateLeft();
+    hintZoomOnce();
+  }
+
+  // 拡大できることに気づかないと細かいピースが掴めない。最初の一度だけ知らせる
+  function hintZoomOnce() {
+    if (G.grid.length < 40) return;
+    var k = 'genzo.zoomTold';
+    try {
+      if (localStorage.getItem(k)) return;
+      localStorage.setItem(k, '1');
+    } catch (e) {}
+    var touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    toast(touch ? '二本指を広げるか、二度叩くと拡大できます'
+                : 'ホイールか、二度押しで拡大できます');
   }
 
   function bestKey() { return 'genzo.best.' + G.grid.length; }
@@ -1143,14 +1354,16 @@
       var minor = W === G.world.w && Math.abs(H - G.world.h) < G.world.h * 0.14;
       if (minor && G.pieces.length) {
         resizeCanvas();
+        clampView();
         G.groups.forEach(clampGroup); // 縮んだぶんで隠れたピースだけ戻す
         return;
       }
 
       if (G.mode === 'play' || G.mode === 'done') {
         var snap = snapshot();
-        activeId = null; G.drag = null;
+        pointers = {}; activeId = null; panId = null; pinch = null; G.drag = null;
         resizeCanvas();
+        resetView();
         buildPuzzle(true);
         restore(snap);
       } else {
@@ -1198,6 +1411,8 @@
   el.btnQuit.addEventListener('click', function () {
     G.running = false;
     G.pieces = []; G.grid = []; G.groups = [];
+    pointers = {}; activeId = null; panId = null; pinch = null; G.drag = null;
+    resetView();
     showScreen('home');
   });
   el.btnHint.addEventListener('click', function () {
