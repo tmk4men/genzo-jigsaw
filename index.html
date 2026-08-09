@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>げんぞう｜撮った写真をジグソーパズルに</title>
+<meta name="description" content="スマホで撮った写真をその場でジグソーパズルにして遊ぶ。写真は端末の外に出ません。インストール不要、ブラウザだけで動きます。">
+<meta name="theme-color" content="#0E1311">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="げんぞう｜撮った写真をジグソーパズルに">
+<meta property="og:description" content="撮った写真を、ばらして組み直す。インストール不要。写真は端末の外に出ません。">
+<meta property="og:image" content="og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230E1311'/%3E%3Cpath d='M8 8h7c0 2.2 2 2.2 2 0h7v7c-2.2 0-2.2 2 0 2v7h-7c0-2.2-2-2.2-2 0H8v-7c2.2 0 2.2-2 0-2z' fill='none' stroke='%23D9532E' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+
+<!-- 対局中のHUD -->
+<header class="hud" id="hud" hidden>
+  <button class="icon-btn" id="btnQuit" aria-label="やめて最初に戻る">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+
+  <div class="hud-stats">
+    <span class="stat"><b id="statTime">0:00</b></span>
+    <i class="stat-dot" aria-hidden="true"></i>
+    <span class="stat"><b id="statLeft">0</b><em>ピース</em></span>
+  </div>
+
+  <div class="hud-tools">
+    <button class="icon-btn" id="btnHint" aria-pressed="true" aria-label="下絵の表示を切り替える">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 15.5l4.2-4.2 3.3 3.3 3-2.8L20 15.6"/><circle cx="15.4" cy="9.4" r="1.4"/></svg>
+    </button>
+    <button class="icon-btn" id="btnTidy" aria-label="ピースを並べ直す">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.4"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.4"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.4"/></svg>
+    </button>
+    <button class="icon-btn" id="btnSound" aria-pressed="true" aria-label="音を切り替える">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5h3.2L12.6 6v12l-4.4-3.5H5z"/><path class="ico-wave" d="M16 9.6a3.4 3.4 0 010 4.8"/><path class="ico-mute" d="M16.2 9.8l4 4.4M20.2 9.8l-4 4.4"/></svg>
+    </button>
+  </div>
+</header>
+
+<!-- ホーム -->
+<section class="screen screen-home" id="screenHome">
+  <div class="home-inner">
+    <svg class="logo" viewBox="0 0 560 152" role="img" aria-label="げんぞう">
+      <defs>
+        <clipPath id="cutL"><path d="M0 0 L214 0 L214 44 C214 33 190 31 190 57 C190 83 214 79 214 96 L214 152 L0 152 Z"/></clipPath>
+        <clipPath id="cutR"><path d="M214 44 C214 33 190 31 190 57 C190 83 214 79 214 96 L214 152 L560 152 L560 0 L214 0 Z"/></clipPath>
+      </defs>
+      <g clip-path="url(#cutL)"><text class="logo-t" x="278" y="110" text-anchor="middle">げんぞう</text></g>
+      <g clip-path="url(#cutR)" transform="translate(9 -4) rotate(-1.2 400 76)"><text class="logo-t" x="278" y="110" text-anchor="middle">げんぞう</text></g>
+    </svg>
+
+    <p class="lede">撮った写真を、ばらして組み直す。</p>
+
+    <div class="home-actions">
+      <button class="btn btn-main" id="btnCamera">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h3.6l1.5-2h6.8l1.5 2h3.6v11h-17z"/><circle cx="12" cy="13" r="3.6"/></svg>
+        <span>いま撮る</span>
+      </button>
+      <button class="btn btn-sub" id="btnPick">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M4 15.8l4.4-4.4 3.4 3.4 3.1-2.9L20 16"/><circle cx="15.6" cy="9.2" r="1.5"/></svg>
+        <span>写真を選ぶ</span>
+      </button>
+    </div>
+
+    <button class="link-btn" id="btnDemo">写真なしで試す</button>
+    <p class="note">写真はこの端末の中だけで処理します。どこにも送信しません。</p>
+  </div>
+</section>
+
+<!-- 難易度 -->
+<section class="screen screen-setup" id="screenSetup" hidden>
+  <div class="setup-inner">
+    <div class="preview-wrap">
+      <canvas id="previewCv" class="preview"></canvas>
+      <button class="link-btn preview-redo" id="btnRedo">別の写真にする</button>
+    </div>
+    <div class="setup-side">
+      <h2 class="h2">何ピースに切る</h2>
+      <div class="levels" id="levels">
+        <button class="level" data-target="12"><b>12</b><span>まずは一枚</span></button>
+        <button class="level is-on" data-target="30"><b>30</b><span>ちょうどいい</span></button>
+        <button class="level" data-target="63"><b>63</b><span>腰を据えて</span></button>
+      </div>
+      <button class="btn btn-main btn-wide" id="btnStart">
+        <span>切る</span>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"/><path d="M13 6.5l5.5 5.5L13 17.5"/></svg>
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- カメラ -->
+<section class="screen screen-cam" id="screenCam" hidden>
+  <video id="cam" playsinline muted autoplay></video>
+  <div class="cam-bar">
+    <button class="icon-btn cam-close" id="btnCamClose" aria-label="カメラを閉じる">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <button class="shutter" id="btnShoot" aria-label="撮影する"><i></i></button>
+    <button class="icon-btn cam-flip" id="btnCamFlip" aria-label="内側と外側のカメラを切り替える">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5A8 8 0 0117.6 6.6L20 9"/><path d="M20 4.6V9h-4.4"/><path d="M20 14.5A8 8 0 016.4 17.4L4 15"/><path d="M4 19.4V15h4.4"/></svg>
+    </button>
+  </div>
+  <div class="cam-msg" id="camMsg" hidden>
+    <p id="camMsgText"></p>
+    <button class="btn btn-sub" id="btnCamPick">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M4 15.8l4.4-4.4 3.4 3.4 3.1-2.9L20 16"/><circle cx="15.6" cy="9.2" r="1.5"/></svg>
+      <span>写真を選ぶ</span>
+    </button>
+  </div>
+</section>
+
+<!-- 完成 -->
+<section class="screen screen-done" id="screenDone" hidden>
+  <div class="done-inner">
+    <p class="done-kicker">組み上がり</p>
+    <div class="done-figures">
+      <div class="fig"><b id="doneTime">0:00</b><span>タイム</span></div>
+      <div class="fig"><b id="donePieces">0</b><span>ピース</span></div>
+      <div class="fig" id="doneBestWrap"><b id="doneBest">-</b><span>自己ベスト</span></div>
+    </div>
+    <p class="done-new" id="doneNew" hidden>自己ベスト更新</p>
+    <div class="done-actions">
+      <button class="btn btn-main" id="btnAgain"><span>同じ写真でもう一度</span></button>
+      <button class="btn btn-sub" id="btnOther"><span>別の写真にする</span></button>
+    </div>
+  </div>
+</section>
+
+<input type="file" id="filePick" accept="image/*" hidden>
+<p class="toast" id="toast" hidden></p>
+
+<script src="js/shape.js?v=1"></script>
+<script src="js/game.js?v=1"></script>
+</body>
+</html>

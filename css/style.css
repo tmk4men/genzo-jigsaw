@@ -1,0 +1,395 @@
+/* hidden はどんな display 指定にも勝たせる */
+[hidden]{display:none !important}
+
+*,*::before,*::after{box-sizing:border-box}
+
+:root{
+  --ink:#0E1311;
+  --felt:#151E1A;
+  --paper:#EAE6DC;
+  --muted:rgba(234,230,220,.56);
+  --line:rgba(234,230,220,.14);
+  --accent:#D9532E;
+  --accent-ink:#180C08;
+  --accent-soft:rgba(217,83,46,.14);
+  --pad:clamp(16px,4vw,32px);
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--ink);
+  color:var(--paper);
+  font-family:'Zen Kaku Gothic New',system-ui,-apple-system,'Segoe UI',sans-serif;
+  font-size:16px;
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+  overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent;
+}
+
+#stage{
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+  touch-action:none;
+}
+
+.ico{
+  width:22px;height:22px;flex:none;
+  fill:none;stroke:currentColor;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+
+/* ---------- 画面 ---------- */
+.screen{
+  position:fixed;
+  inset:0;
+  z-index:20;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:calc(var(--pad) + var(--safe-t)) var(--pad) calc(var(--pad) + var(--safe-b));
+  background:
+    radial-gradient(120% 80% at 50% 8%, rgba(217,83,46,.10), transparent 62%),
+    linear-gradient(180deg,#0E1311 0%, #101815 58%, #0C110F 100%);
+  animation:fadeIn .32s ease both;
+}
+/* ホームと難易度は canvas のフェルトを透かして見せる */
+.screen-home{
+  background:radial-gradient(130% 78% at 50% 4%, rgba(217,83,46,.13), transparent 58%);
+}
+.screen-setup{
+  background:
+    radial-gradient(120% 80% at 50% 8%, rgba(217,83,46,.08), transparent 62%),
+    rgba(12,17,15,.90);
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ---------- ホーム ---------- */
+.home-inner{
+  width:min(560px,100%);
+  text-align:center;
+}
+.logo{
+  width:min(430px,88%);
+  height:auto;
+  display:block;
+  margin:0 auto;
+}
+.logo-t{
+  font-family:'Zen Kaku Gothic New',system-ui,sans-serif;
+  font-weight:700;
+  font-size:112px;
+  letter-spacing:.02em;
+  fill:var(--paper);
+}
+.lede{
+  margin:.2em 0 0;
+  color:var(--muted);
+  font-size:clamp(14px,3.6vw,17px);
+  letter-spacing:.06em;
+}
+.home-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  justify-content:center;
+  margin-top:clamp(28px,6vh,46px);
+}
+.note{
+  margin:22px auto 0;
+  max-width:22em;
+  color:rgba(234,230,220,.38);
+  font-size:12.5px;
+  line-height:1.6;
+  text-wrap:pretty;
+}
+
+/* ---------- ボタン ---------- */
+.btn{
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  min-height:52px;
+  padding:0 22px;
+  border:1px solid transparent;
+  border-radius:3px;
+  font:inherit;
+  font-weight:500;
+  font-size:16px;
+  letter-spacing:.05em;
+  cursor:pointer;
+  transition:transform .12s ease, background-color .18s ease, border-color .18s ease;
+}
+.btn:active{transform:translateY(1px)}
+.btn-main{background:var(--accent);color:var(--accent-ink)}
+.btn-main:hover{background:#E4602F}
+.btn-sub{background:transparent;color:var(--paper);border-color:var(--line)}
+.btn-sub:hover{border-color:rgba(234,230,220,.34);background:rgba(234,230,220,.04)}
+.btn-wide{width:100%;justify-content:center}
+
+.link-btn{
+  margin-top:18px;
+  background:none;
+  border:0;
+  padding:8px 10px;
+  color:var(--muted);
+  font:inherit;
+  font-size:13.5px;
+  letter-spacing:.05em;
+  text-decoration:underline;
+  text-underline-offset:5px;
+  text-decoration-color:rgba(234,230,220,.28);
+  cursor:pointer;
+}
+.link-btn:hover{color:var(--paper)}
+
+.icon-btn{
+  width:44px;height:44px;
+  display:grid;place-items:center;
+  background:none;
+  border:0;
+  border-radius:3px;
+  color:var(--paper);
+  cursor:pointer;
+  transition:background-color .18s ease,color .18s ease,opacity .18s ease;
+}
+.icon-btn:hover{background:rgba(234,230,220,.07)}
+.icon-btn[aria-pressed="false"]{color:rgba(234,230,220,.34)}
+
+:where(button):focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+}
+
+/* ---------- HUD ---------- */
+.hud{
+  position:fixed;
+  z-index:15;
+  top:0;left:0;right:0;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:calc(10px + var(--safe-t)) max(6px,env(safe-area-inset-left)) 8px;
+  background:linear-gradient(180deg,rgba(10,14,12,.9),rgba(10,14,12,0));
+  pointer-events:none;
+}
+.hud>*{pointer-events:auto}
+.hud-stats{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-family:'Roboto Mono',ui-monospace,monospace;
+}
+.stat{display:flex;align-items:baseline;gap:4px}
+.stat b{font-size:17px;font-weight:500;letter-spacing:.04em}
+.stat em{font-style:normal;font-size:11px;color:var(--muted);font-family:'Zen Kaku Gothic New',sans-serif}
+.stat-dot{width:3px;height:3px;border-radius:50%;background:rgba(234,230,220,.3)}
+.hud-tools{display:flex;gap:2px}
+#btnSound[aria-pressed="true"] .ico-mute{display:none}
+#btnSound[aria-pressed="false"] .ico-wave{display:none}
+#btnHint[aria-pressed="true"]{color:var(--accent)}
+
+/* ---------- 難易度 ---------- */
+.setup-inner{
+  width:min(920px,100%);
+  display:grid;
+  grid-template-columns:1fr;
+  gap:clamp(18px,4vh,30px);
+  align-items:center;
+}
+@media (min-width:800px){
+  .setup-inner{grid-template-columns:1.15fr .85fr;gap:44px}
+}
+.preview-wrap{text-align:center}
+.preview{
+  display:block;
+  margin:0 auto;
+  max-width:100%;
+  max-height:min(44vh,420px);
+  border-radius:2px;
+  background:#0B0F0D;
+  box-shadow:0 18px 40px rgba(0,0,0,.5);
+}
+.preview-redo{margin-top:10px}
+.h2{
+  margin:0 0 14px;
+  font-size:15px;
+  font-weight:500;
+  letter-spacing:.14em;
+  color:var(--muted);
+}
+.levels{display:flex;gap:8px;margin-bottom:20px}
+.level{
+  flex:1;
+  min-height:88px;
+  padding:12px 6px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  background:transparent;
+  border:1px solid var(--line);
+  border-radius:3px;
+  color:var(--paper);
+  font:inherit;
+  cursor:pointer;
+  transition:border-color .18s ease,background-color .18s ease;
+}
+.level b{font-family:'Roboto Mono',monospace;font-size:26px;font-weight:400;line-height:1.1}
+.level span{font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+.level:hover{border-color:rgba(234,230,220,.3)}
+.level.is-on{border-color:var(--accent);background:var(--accent-soft)}
+.level.is-on b{color:var(--accent)}
+
+/* ---------- カメラ ---------- */
+.screen-cam{background:#000;padding:0;display:block}
+#cam{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  background:#000;
+}
+.cam-bar{
+  position:absolute;
+  left:0;right:0;
+  bottom:calc(20px + var(--safe-b));
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 clamp(20px,8vw,56px);
+}
+.shutter{
+  width:74px;height:74px;
+  border-radius:50%;
+  border:3px solid rgba(255,255,255,.9);
+  background:transparent;
+  display:grid;place-items:center;
+  cursor:pointer;
+  padding:0;
+  transition:transform .1s ease;
+}
+.shutter i{
+  width:58px;height:58px;
+  border-radius:50%;
+  background:#fff;
+  display:block;
+  transition:transform .1s ease;
+}
+.shutter:active i{transform:scale(.86)}
+.screen-cam .icon-btn{color:#fff}
+.cam-msg{
+  position:absolute;
+  left:50%;
+  top:50%;
+  transform:translate(-50%,-50%);
+  width:min(320px,84vw);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:18px;
+  text-align:center;
+  color:var(--paper);
+  font-size:14px;
+  line-height:1.8;
+  text-wrap:pretty;
+}
+.cam-msg p{margin:0}
+.cam-msg .btn{border-color:rgba(255,255,255,.34)}
+/* カメラが動かないときは押しても何も起きないボタンを触らせない */
+.screen-cam .shutter:disabled,
+.screen-cam .cam-flip:disabled{opacity:.28;pointer-events:none}
+
+/* ---------- 完成 ---------- */
+/* 組み上がった写真が主役。覆わずに下から立ち上がる帯だけを敷く */
+.screen-done{
+  align-items:flex-end;
+  background:linear-gradient(180deg,
+    rgba(9,13,11,0) 0%,
+    rgba(9,13,11,.14) 44%,
+    rgba(9,13,11,.80) 66%,
+    rgba(9,13,11,.96) 100%);
+}
+.done-inner{
+  width:min(520px,100%);
+  text-align:center;
+  padding-bottom:clamp(4px,3vh,26px);
+  animation:doneUp .42s cubic-bezier(.2,.7,.3,1) both;
+}
+@keyframes doneUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.done-kicker{
+  margin:0;
+  font-size:15px;
+  letter-spacing:.22em;
+  text-indent:.22em;
+  color:var(--accent);
+}
+.done-figures{
+  display:flex;
+  justify-content:center;
+  gap:clamp(20px,7vw,54px);
+  margin:18px 0 0;
+}
+.fig{display:flex;flex-direction:column;gap:2px}
+.fig b{
+  font-family:'Roboto Mono',monospace;
+  font-size:clamp(30px,9vw,44px);
+  font-weight:400;
+  line-height:1.15;
+}
+.fig span{font-size:11.5px;letter-spacing:.1em;color:var(--muted)}
+.done-new{
+  margin:14px 0 0;
+  font-size:13px;
+  letter-spacing:.1em;
+  color:var(--accent);
+}
+.done-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  justify-content:center;
+  margin-top:clamp(24px,5vh,38px);
+}
+
+/* ---------- トースト ---------- */
+.toast{
+  position:fixed;
+  left:50%;
+  bottom:calc(28px + var(--safe-b));
+  transform:translateX(-50%);
+  z-index:40;
+  margin:0;
+  max-width:min(30em,88vw);
+  padding:11px 18px;
+  border-radius:3px;
+  background:rgba(20,27,24,.96);
+  border:1px solid var(--line);
+  color:var(--paper);
+  font-size:13.5px;
+  line-height:1.6;
+  text-align:center;
+  text-wrap:pretty;
+  animation:toastIn .24s ease both;
+}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
+
+@media (max-width:420px){
+  .home-actions{flex-direction:column;align-items:stretch}
+  .btn{justify-content:center}
+  .done-actions{flex-direction:column;align-items:stretch}
+}
